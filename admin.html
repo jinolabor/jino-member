@@ -6,7 +6,7 @@
 <title>[TEAM JINO] 개정법 안내 관리 | 노무그룹지노</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=202612010512">
+<link rel="stylesheet" href="style.css?v=202612030039">
 <style>
 .adm table{width:100%;border-collapse:collapse;background:#fff;font-size:14.5px}
 .adm th,.adm td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
@@ -87,7 +87,7 @@
 </div>
 <div id="ovRoot"></div>
 
-<script src="common.js?v=202612010512"></script>
+<script src="common.js?v=202612030039"></script>
 <script>
 /* ---------- JINO 열쇠 (주소록·급여대행과 같은 구성원 비밀번호) ---------- */
 var KEY_URL='https://raw.githubusercontent.com/jinolabor/config-files/main/key.json', KEY_URLS=[KEY_URL,'https://raw.githubusercontent.com/dhkim0629-ops/config-files/main/key.json'];
@@ -132,6 +132,7 @@ async function loadAll(){
   ISSUES=c.issues||[];RATES=c.rates||[];WATCH=c.watch||[];
   await loadSettings();
   MEMBERS=await api('law_members_list')||[];
+  await loadDocOv();
   try{var rows=await rpcCall('addr_list',{p_token:TOKEN});var out=[];
     for(var i=0;i<rows.length;i++){var r=rows[i];if(r.deleted)continue;try{var co=await adec(r.iv,r.data);co.key=r.key;out.push(co)}catch(e){}}
     ADDR=out.sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ko')})}catch(e){ADDR=[]}
@@ -354,8 +355,8 @@ function drawMem(){
   $('#mc0').textContent=MEMBERS.length;$('#mc1').textContent=on;$('#mc2').textContent=MEMBERS.length-on;$$('#mst [data-st]').forEach(function(b){b.classList.toggle('on',b.dataset.st===MST)});
   $('#mcnt').textContent=Q?'검색 결과 '+L.length+'곳':'';
   var box=$('#mlist');
-  box.innerHTML=L.length?'<div class="tw"><table><thead><tr><th>회원사</th><th>사업자번호</th><th>자문 상태</th><th>마지막 접속</th><th>메모</th></tr></thead><tbody>'+L.map(function(m){
-    return '<tr class="click" data-edit="'+m.id+'"><td><b>'+esc(m.name)+'</b>'+(m.addr_key?' <span class="muted" style="font-size:12px">주소록 연결</span>':'')+'</td><td style="white-space:nowrap" class="muted">'+esc(m.biz_mask)+'</td><td>'+(m.active?'<span class="pill ok">자문 진행 중</span>':'<span class="pill off">자문 종료</span>')+'</td><td style="white-space:nowrap">'+ago(m.last_login)+'</td><td style="font-size:13px">'+esc(m.memo||'')+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">'+(MEMBERS.length?'검색 결과가 없습니다.':'등록된 회원사가 없습니다.')+'</div>';
+  box.innerHTML=L.length?'<div class="tw"><table><thead><tr><th>회원사</th><th>사업자번호</th><th>자문 상태</th><th>취업규칙</th><th>마지막 접속</th><th>메모</th></tr></thead><tbody>'+L.map(function(m){
+    return '<tr class="click" data-edit="'+m.id+'"><td><b>'+esc(m.name)+'</b>'+(m.addr_key?' <span class="muted" style="font-size:12px">주소록 연결</span>':'')+'</td><td style="white-space:nowrap" class="muted">'+esc(m.biz_mask)+'</td><td>'+(m.active?'<span class="pill ok">자문 진행 중</span>':'<span class="pill off">자문 종료</span>')+'</td><td style="white-space:nowrap">'+docPill(m)+'</td><td style="white-space:nowrap">'+ago(m.last_login)+'</td><td style="font-size:13px">'+esc(m.memo||'')+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">'+(MEMBERS.length?'검색 결과가 없습니다.':'등록된 회원사가 없습니다.')+'</div>';
   $$('[data-edit]',box).forEach(function(r){r.onclick=function(){memEdit(MEMBERS.find(function(x){return x.id===r.dataset.edit}))}});
 }
 function pickAddr(){
@@ -376,10 +377,11 @@ function memEdit(m,pre){
     '<div class="fg" style="display:none"><label>해당 사항</label><div class="ck">'+FLAGS.map(function(f){return '<label><input type="checkbox" id="f-'+f[0]+'"'+(P[f[0]]?' checked':'')+'> '+f[1]+'</label>'}).join('')+'</div></div>'+
     '<div class="fg"><label>메모</label><input type="text" id="f-memo" value="'+esc(m.memo||'')+'" placeholder="내부 메모 (회원사에게 보이지 않음)"></div>'+
     (isNew?'':'<div class="fg"><label>자문 상태</label><div class="ck"><label><input type="checkbox" id="f-active"'+(m.active?' checked':'')+'> 자문 진행 중 (체크를 끄면 「자문 종료」로 바뀌고 바로 로그인이 막힙니다)</label></div></div>')+
-    '<div class="mact">'+(isNew?'':'<button class="btn red" id="del" style="margin-right:auto">삭제</button>')+'<button class="btn" id="x">취소</button><button class="btn pri" id="ok">저장</button></div>');
+    '<div class="mact">'+(isNew?'':'<button class="btn red" id="del">삭제</button><button class="btn" id="docs" style="margin-right:auto">취업규칙 파일</button>')+'<button class="btn" id="x">취소</button><button class="btn pri" id="ok">저장</button></div>');
+  if($('#docs',ov))$('#docs',ov).onclick=function(){docsEdit(m)};
   $('#f-biz',ov).oninput=function(){var d=this.value.replace(/\D/g,'').slice(0,10);this.value=d.length<=3?d:d.length<=5?d.slice(0,3)+'-'+d.slice(3):d.slice(0,3)+'-'+d.slice(3,5)+'-'+d.slice(5)};
   $('#x',ov).onclick=closeOv;
-  if($('#del',ov))$('#del',ov).onclick=async function(){if(!confirm2(ov,'「'+m.name+'」을(를) 삭제하면 체크 기록도 함께 지워집니다. 삭제할까요?'))return;try{await api('law_member_delete',{p_id:m.id});closeOv();toast('삭제했습니다.');await loadAll()}catch(e){toast('삭제하지 못했습니다: '+e.message)}};
+  if($('#del',ov))$('#del',ov).onclick=async function(){if(!confirm2(ov,'「'+m.name+'」을(를) 삭제하면 체크 기록과 취업규칙 파일도 함께 지워집니다. 삭제할까요?'))return;try{await api('law_member_delete',{p_id:m.id});closeOv();toast('삭제했습니다.');await loadAll()}catch(e){toast('삭제하지 못했습니다: '+e.message)}};
   $('#ok',ov).onclick=async function(){
     var biz=val(ov,'#f-biz').replace(/\D/g,'');
     if(isNew&&biz.length!==10){toast('사업자등록번호 10자리를 입력해 주세요.');return}
@@ -393,6 +395,56 @@ function memEdit(m,pre){
   };
 }
 function confirm2(ov,msg){return window.confirm?(function(){try{return window.confirm(msg)}catch(e){return true}})():true}
+
+/* ---------- 회사별 취업규칙 파일 ---------- */
+var DOCOV={};
+async function loadDocOv(){try{DOCOV=await api('law_docs_overview')||{}}catch(e){DOCOV={}}}
+function docSize(n){return n>=1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB'}
+function docPill(m){var o=DOCOV[m.id];if(!o)return '<span class="muted">-</span>';
+  if(o.docs&&o.pw)return '<span class="pill ok">'+o.docs+'건 게시</span>';
+  if(o.docs)return '<span class="pill ask">비밀번호 미발급</span>';
+  return '<span class="pill off">파일 없음</span>'}
+function fileB64(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]||'')};r.onerror=function(){rej(new Error('파일을 읽지 못했습니다'))};r.readAsDataURL(f)})}
+function saveBlob(r){var bin=atob(r.data),n=bin.length,u=new Uint8Array(n);for(var i=0;i<n;i++)u[i]=bin.charCodeAt(i);
+  var url=URL.createObjectURL(new Blob([u],{type:r.mime||'application/octet-stream'}));var a=document.createElement('a');a.href=url;a.download=r.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},4000)}
+function docsEdit(m){
+  var ov=openOv('<h3>'+esc(m.name)+' · 취업규칙</h3><div id="dbody"><div class="muted">불러오는 중…</div></div><div class="mact"><button class="btn" id="x">닫기</button></div>');
+  $('#x',ov).onclick=function(){closeOv();loadDocOv().then(drawMem)};
+  async function load(){try{draw(await api('law_docs_admin',{p_member:m.id}))}catch(e){$('#dbody',ov).innerHTML='<div class="empty">불러오지 못했습니다: '+esc(e.message)+'</div>'}}
+  function draw(d){
+    var docs=d.docs||[],log=d.log||[];
+    var h='<div class="note">회원사 화면의 <b>「우리 회사 취업규칙」</b> 탭은 열람 비밀번호를 발급하고 파일을 1개 이상 올리면 나타납니다. 회원사는 사업자등록번호로 로그인한 뒤 이 비밀번호를 한 번 더 넣어야 파일을 받을 수 있습니다.</div>'+
+      '<div class="fg"><label>열람 비밀번호</label><div>'+(d.pw_set?'<span class="pill ok">발급됨</span> <span class="muted" style="font-size:13px">'+esc(d.pw_set_by||'')+' · '+ago(d.pw_set_at)+'</span>':'<span class="pill ask">미발급</span>')+
+        '<div style="display:flex;gap:8px;margin-top:6px"><input type="text" id="d-pw" placeholder="'+(d.pw_set?'바꿀 때만 입력':'새 비밀번호')+' (6자 이상)" autocomplete="off"><button class="btn" id="d-pwgo">'+(d.pw_set?'변경':'발급')+'</button></div>'+
+        '<div class="muted" style="font-size:12.5px;margin-top:4px">저장한 뒤에는 다시 볼 수 없습니다. 회원사 담당자에게 따로 알려 주세요. 5회 틀리면 10분간 잠깁니다.</div></div></div>'+
+      '<h4 style="margin:16px 0 8px">파일 올리기</h4>'+
+      '<div class="fg"><label>문서 제목</label><input type="text" id="d-title" value="취업규칙" placeholder="예: 취업규칙(본사)"></div>'+
+      '<div class="fg"><label>시행일</label><input type="date" id="d-eff"></div>'+
+      '<div class="fg"><label>변경 메모</label><input type="text" id="d-note" placeholder="회원사에게 보입니다. 예: 2027년 법 개정 반영"></div>'+
+      '<div class="fg"><label>파일</label><div><input type="file" id="d-file" accept=".pdf,.hwp,.hwpx"><div class="muted" style="font-size:12.5px;margin-top:4px">PDF·한글(hwp, hwpx), 5MB 이하. 같은 제목으로 올리면 앞서 올린 파일은 「지난 버전」이 됩니다.</div></div></div>'+
+      '<div style="text-align:right"><button class="btn pri" id="d-up">올리기</button></div>'+
+      '<h4 style="margin:16px 0 8px">올린 파일 '+docs.length+'건</h4>';
+    h+=docs.length?'<div class="tw"><table><thead><tr><th>제목</th><th>시행일</th><th>파일</th><th>등록</th><th></th></tr></thead><tbody>'+docs.map(function(x){
+      return '<tr><td><b>'+esc(x.title)+'</b> '+(x.current?'<span class="pill pub">현재</span>':'<span class="pill off">지난 버전</span>')+(x.note?'<div class="muted" style="font-size:12.5px">'+esc(x.note)+'</div>':'')+'</td><td style="white-space:nowrap">'+(x.effective?esc(dot(x.effective)):'-')+'</td><td style="font-size:13px">'+esc(x.filename)+'<br><span class="muted">'+docSize(x.size)+'</span></td><td style="font-size:13px;white-space:nowrap">'+esc(x.uploaded_by||'')+'<br>'+ago(x.uploaded_at)+'</td><td style="white-space:nowrap"><button class="btn sm" data-get="'+esc(x.id)+'">받기</button> <button class="btn sm red" data-del="'+esc(x.id)+'">삭제</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">올린 파일이 없습니다.</div>';
+    if(log.length)h+='<h4 style="margin:16px 0 8px">최근 열람 기록</h4><div class="muted" style="font-size:13px;line-height:1.8">'+log.map(function(l){return ago(l.at)+' · '+(l.action==='download'?'내려받음'+(l.title?' — '+esc(l.title):''):'비밀번호 오류')}).join('<br>')+'</div>';
+    $('#dbody',ov).innerHTML=h;
+    $('#d-pwgo',ov).onclick=async function(){var pw=val(ov,'#d-pw');if(pw.length<6){toast('열람 비밀번호는 6자 이상으로 입력해 주세요.');return}
+      this.disabled=true;try{await api('law_doc_pw_set',{p_member:m.id,p_pw:pw});toast('열람 비밀번호를 저장했습니다.');await load()}catch(e){toast('저장하지 못했습니다: '+e.message);this.disabled=false}};
+    $('#d-up',ov).onclick=async function(){var f=$('#d-file',ov).files[0],title=val(ov,'#d-title').trim();
+      if(!title){toast('문서 제목을 입력해 주세요.');return}
+      if(!f){toast('올릴 파일을 골라 주세요.');return}
+      if(!/\.(pdf|hwp|hwpx)$/i.test(f.name)){toast('PDF 또는 한글(hwp, hwpx) 파일만 올릴 수 있습니다.');return}
+      if(f.size>5*1024*1024){toast('파일은 5MB 이하만 올릴 수 있습니다.');return}
+      var b=this;b.disabled=true;b.textContent='올리는 중…';
+      try{var data=await fileB64(f);
+        await api('law_doc_put',{p_member:m.id,p_title:title,p_effective:val(ov,'#d-eff'),p_note:val(ov,'#d-note'),p_filename:f.name,p_mime:f.type||'application/octet-stream',p_data:data});
+        toast('올렸습니다.');await load()}
+      catch(e){toast('올리지 못했습니다: '+e.message);b.disabled=false;b.textContent='올리기'}};
+    $$('[data-get]',ov).forEach(function(b){b.onclick=async function(){b.disabled=true;try{var r=await api('law_doc_admin_get',{p_id:b.dataset.get});if(r&&r.ok)saveBlob(r);else toast('파일을 찾을 수 없습니다.')}catch(e){toast('받지 못했습니다: '+e.message)}b.disabled=false}});
+    $$('[data-del]',ov).forEach(function(b){b.onclick=async function(){if(!confirm2(ov,'이 파일을 삭제할까요? 회원사 화면에서도 바로 사라집니다.'))return;b.disabled=true;try{await api('law_doc_delete',{p_id:b.dataset.del});toast('삭제했습니다.');await load()}catch(e){toast('삭제하지 못했습니다: '+e.message);b.disabled=false}}});
+  }
+  load();
+}
 
 /* ---------- 월별 소식 ---------- */
 function renderIss(){
