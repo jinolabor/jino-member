@@ -6,7 +6,7 @@
 <title>[TEAM JINO] 개정법 안내 관리 | 노무그룹지노</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=202612040438">
+<link rel="stylesheet" href="style.css?v=202612040453">
 <style>
 .adm table{width:100%;border-collapse:collapse;background:#fff;font-size:14.5px}
 .adm th,.adm td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
@@ -75,6 +75,7 @@
   <button class="tab" data-t="items">📚 개정사항 항목<span class="cnt" id="cItems"></span></button>
   <button class="tab" data-t="rates">📊 각종 고시금액<span class="cnt" id="cRates"></span></button>
   <button class="tab" data-t="watch">🔭 관심 이슈<span class="cnt" id="cWatch"></span></button>
+  <button class="tab" data-t="not">📨 안내 자료실<span class="cnt" id="cNot"></span></button>
  </div></nav>
  <main class="wrap">
   <section id="v-dash"></section>
@@ -83,11 +84,12 @@
   <section id="v-items" hidden></section>
   <section id="v-rates" hidden></section>
   <section id="v-watch" hidden></section>
+  <section id="v-not" hidden></section>
  </main>
 </div>
 <div id="ovRoot"></div>
 
-<script src="common.js?v=202612040438"></script>
+<script src="common.js?v=202612040453"></script>
 <script>
 /* ---------- JINO 열쇠 (주소록·급여대행과 같은 구성원 비밀번호) ---------- */
 var KEY_URL='https://raw.githubusercontent.com/jinolabor/config-files/main/key.json', KEY_URLS=[KEY_URL,'https://raw.githubusercontent.com/dhkim0629-ops/config-files/main/key.json'];
@@ -133,6 +135,7 @@ async function loadAll(){
   await loadSettings();
   MEMBERS=await api('law_members_list')||[];
   await loadDocOv();
+  await loadNotices();
   try{var rows=await rpcCall('addr_list',{p_token:TOKEN});var out=[];
     for(var i=0;i<rows.length;i++){var r=rows[i];if(r.deleted)continue;try{var co=await adec(r.iv,r.data);co.key=r.key;out.push(co)}catch(e){}}
     ADDR=out.sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ko')})}catch(e){ADDR=[]}
@@ -141,9 +144,9 @@ async function loadAll(){
 function render(){
   $('#cMem').textContent=MEMBERS.filter(function(m){return m.active}).length;
   $('#cIss').textContent=ISSUES.length;$('#cItems').textContent=ITEMS.length;$('#cRates').textContent=RATES.length;$('#cWatch').textContent=WATCH.filter(wOpen).length||'';
-  renderDash();renderMem();renderIss();renderItems();renderRates();renderWatch();setTab(TAB);
+  renderDash();renderMem();renderIss();renderItems();renderRates();renderWatch();renderNot();$('#cNot').textContent=NOTICES.length||'';setTab(TAB);
 }
-function setTab(t){TAB=t;$$('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});['dash','mem','iss','items','rates','watch'].forEach(function(k){$('#v-'+k).hidden=k!==t})}
+function setTab(t){TAB=t;$$('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});['dash','mem','iss','items','rates','watch','not'].forEach(function(k){$('#v-'+k).hidden=k!==t})}
 $$('.tab').forEach(function(b){b.onclick=function(){setTab(b.dataset.t)}});
 
 /* ---------- 공통: 모달 ---------- */
@@ -253,6 +256,119 @@ function rateEdit(r0){
     try{await api('law_rate_put',{p_id:id,p_payload:payload,p_sort:isNaN(so)?null:so,p_deleted:false});toast('저장했습니다. 회원사 화면에 바로 반영됩니다.');closeOv();await loadAll()}
     catch(e){toast('저장하지 못했습니다: '+(e.message||e));$('#g-save',ov).disabled=false}
   };
+}
+
+/* ---------- 안내 자료실 (회원사에 메일로 보낸 안내문·첨부파일) ---------- */
+var NOTICES=[],NACTIVE=0;
+async function loadNotices(){try{var r=await api('law_notices_admin');NOTICES=r.notices||[];NACTIVE=r.active||0}catch(e){NOTICES=[]}}
+function itemOpts(sel){return '<option value="">연결하지 않음</option>'+ITEMS.map(function(o){return '<option value="'+o.no+'"'+(+sel===o.no?' selected':'')+'>'+esc((o.dt?fmt(o.dt)+' · ':'')+o.law+' — '+String(o.summary||'').split('\n')[0]).slice(0,90)+'</option>'}).join('')}
+function renderNot(){
+  var v=$('#v-not');
+  var h='<div class="note">회원사에 메일로 보낸 안내문과 첨부파일을 올려 두는 곳입니다. <b>「회원사에 게시」</b>를 누르면 자문 중인 <b>전체 회원사</b>의 「안내 자료실」 탭에 나타납니다. 메일은 지금처럼 첨부파일을 넣어 보내고, 같은 자료를 이곳에도 올려 주세요. 회원사가 본문을 펼치거나 파일을 내려받으면 열람 기록이 남습니다.</div>'+
+    '<div class="toolbar"><span class="sp"></span><button class="btn pri" id="newNot">＋ 자료 올리기</button></div>';
+  h+=NOTICES.length?'<div class="tw"><table><thead><tr><th>발송일</th><th>제목</th><th>상태</th><th>첨부</th><th>열람 현황</th><th>마지막 수정</th></tr></thead><tbody>'+NOTICES.map(function(n){
+    var pub=n.status==='published';
+    return '<tr class="click" data-not="'+esc(n.id)+'"><td style="white-space:nowrap">'+(n.sent_on?esc(dot(n.sent_on)):'-')+'</td><td><b>'+esc(n.title)+'</b>'+((n.cats||[]).length?'<div class="muted" style="font-size:12.5px">'+esc(n.cats.join(' · '))+'</div>':'')+'</td>'+
+      '<td>'+(pub?'<span class="pill pub">게시됨</span>':'<span class="pill draft">임시 저장</span>')+'</td><td style="white-space:nowrap">'+(n.files||[]).length+'개</td>'+
+      '<td style="white-space:nowrap">'+(pub?'<button class="btn sm" data-nst="'+esc(n.id)+'">열람 '+(n.viewed||0)+' · 내려받기 '+(n.downloaded||0)+' <span class="muted">/ '+NACTIVE+'곳</span></button>':'<span class="muted">-</span>')+'</td>'+
+      '<td style="white-space:nowrap;font-size:13px">'+esc(n.updated_by||'')+'<br>'+ago(n.updated_at)+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">아직 올린 자료가 없습니다. 「자료 올리기」를 눌러 보낸 메일과 첨부파일을 올려 주세요.</div>';
+  v.innerHTML=h;
+  $('#newNot').onclick=function(){noticeEdit(null)};
+  $$('[data-not]',v).forEach(function(r){r.onclick=function(e){if(e.target.closest('[data-nst]'))return;noticeEdit(NOTICES.find(function(x){return x.id===r.dataset.not}))}});
+  $$('[data-nst]',v).forEach(function(b){b.onclick=function(e){e.stopPropagation();noticeStats(NOTICES.find(function(x){return x.id===b.dataset.nst}))}});
+}
+function nfPut(url,file,onp){return new Promise(function(res,rej){var x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Type',file.type||'application/octet-stream');
+  x.upload.onprogress=function(e){if(e.lengthComputable&&onp)onp(Math.round(e.loaded/e.total*100))};
+  x.onload=function(){x.status>=200&&x.status<300?res():rej(new Error('올리지 못했습니다 (HTTP '+x.status+')'))};x.onerror=function(){rej(new Error('연결이 끊겼습니다'))};x.send(file)})}
+function noticeEdit(n){
+  var isNew=!n;n=n||{title:'',sent_on:new Date(Date.now()+9*36e5).toISOString().slice(0,10),cats:[],summary:'',body:'',item_no:null,files:[],status:'draft'};
+  var FL=(n.files||[]).map(function(f){return {id:f.id,path:f.path,name:f.name,size:f.size,st:'ok'}});
+  var cats=(n.cats||[]).slice();
+  var ov=openOv('<h3>'+(isNew?'자료 올리기':'자료 고치기')+(n.status==='published'?' <span class="pill pub" style="vertical-align:3px">게시됨</span>':'')+'</h3>'+
+    '<div class="fg"><label for="n-title">제목 *</label><input type="text" id="n-title" value="'+esc(n.title)+'" placeholder="예: 2026년 11월 인사노무 안내 (11.27 시행 개정법령)"></div>'+
+    '<div class="fg"><label for="n-date">메일 발송일</label><input type="date" id="n-date" value="'+esc(n.sent_on||'')+'" style="max-width:200px"></div>'+
+    '<div class="fg"><label>분야</label><div class="ncats" id="n-cats">'+CATS.map(function(c){var on=cats.indexOf(c)>=0;return '<label class="'+(on?'on':'')+'"><input type="checkbox" value="'+esc(c)+'"'+(on?' checked':'')+'>'+esc(c)+'</label>'}).join('')+'</div></div>'+
+    '<div class="fg"><label for="n-sum">요약</label><div><textarea id="n-sum" style="min-height:64px" placeholder="회원사 목록에 보이는 2~3줄 요약">'+esc(n.summary||'')+'</textarea></div></div>'+
+    '<div class="fg"><label for="n-body">메일 본문</label><div><textarea id="n-body" style="min-height:200px" placeholder="보낸 메일 본문을 그대로 붙여 넣으세요. 회원사가 「본문 전체 보기」를 누르면 보입니다.">'+esc(n.body||'')+'</textarea></div></div>'+
+    '<div class="fg"><label>첨부파일</label><div><div class="nup" id="n-drop">파일을 여기로 끌어다 놓거나 <label for="n-file">찾아보기</label><input type="file" id="n-file" multiple accept=".pdf,.hwp,.hwpx,.xlsx,.xls,.docx,.doc" hidden><div style="font-size:12.5px;margin-top:4px">PDF·한글·엑셀·워드 · 한 파일 20MB까지 · 회원사는 올린 파일 그대로 내려받습니다</div></div><div class="nfl" id="n-files"></div></div></div>'+
+    '<div class="fg"><label for="n-item">관련 개정사항</label><select id="n-item">'+itemOpts(n.item_no)+'</select></div>'+
+    '<div class="mact">'+(isNew?'':'<button class="btn red" id="n-del" style="margin-right:auto">삭제</button>')+'<button class="btn" id="x">취소</button><button class="btn" id="n-draft">'+(n.status==='published'?'게시 내리고 임시 저장':'임시 저장')+'</button><button class="btn grn" id="n-pub">'+(n.status==='published'?'저장 (게시 유지)':'회원사에 게시')+'</button></div>');
+  function drawFiles(){
+    $('#n-files',ov).innerHTML=FL.map(function(f,i){
+      return '<div class="r'+(f.st==='err'?' err':'')+'">'+nfIcon(f.name)+'<span class="nm">'+esc(f.name)+'</span><small>'+(f.st==='up'?'올리는 중 '+(f.p||0)+'%':f.st==='err'?esc(f.err):nfSize(f.size))+'</small>'+
+        (f.id?'<button class="btn sm" data-fget="'+i+'">받기</button>':'')+'<button class="btn sm" data-fmv="'+i+'" data-d="-1" title="위로">▲</button><button class="btn sm" data-fmv="'+i+'" data-d="1" title="아래로">▼</button><button class="btn sm red" data-frm="'+i+'">빼기</button></div>'}).join('');
+    $$('[data-frm]',ov).forEach(function(b){b.onclick=function(){FL.splice(+b.dataset.frm,1);drawFiles()}});
+    $$('[data-fmv]',ov).forEach(function(b){b.onclick=function(){var i=+b.dataset.fmv,j=i+(+b.dataset.d);if(j<0||j>=FL.length)return;var t=FL[i];FL[i]=FL[j];FL[j]=t;drawFiles()}});
+    $$('[data-fget]',ov).forEach(function(b){b.onclick=async function(){b.disabled=true;try{await nfDownload(TOKEN,FL[+b.dataset.fget].id,true)}catch(e){toast(e.message)}b.disabled=false}});
+  }
+  async function addFiles(list){
+    Array.from(list||[]).forEach(function(file){
+      var f={name:file.name,size:file.size,st:'up',p:0};FL.push(f);
+      if(!NF_EXT.test(file.name)){f.st='err';f.err='PDF·한글·엑셀·워드만 올릴 수 있습니다';return}
+      if(file.size>NF_MAX){f.st='err';f.err='20MB를 넘습니다';return}
+      if(!file.size){f.st='err';f.err='빈 파일입니다';return}
+      (async function(){
+        try{var j=await nfCall({action:'upload',token:TOKEN,name:file.name,size:file.size});if(!j.ok)throw new Error(j.error||'올리지 못했습니다');
+          await nfPut(j.url,file,function(p){f.p=p;var s=$('#n-files',ov);if(s)drawFiles()});f.path=j.path;f.st='ok'}
+        catch(e){if(e.code==='denied'){lock('사용이 중지된 비밀번호이거나 권한이 없습니다.');return}f.st='err';f.err=e.message}
+        if($('#n-files',ov))drawFiles();
+      })();
+    });
+    drawFiles();
+  }
+  drawFiles();
+  $('#n-file',ov).onchange=function(){addFiles(this.files);this.value=''};
+  var dz=$('#n-drop',ov);
+  dz.addEventListener('dragover',function(e){e.preventDefault();dz.classList.add('drag')});
+  dz.addEventListener('dragleave',function(){dz.classList.remove('drag')});
+  dz.addEventListener('drop',function(e){e.preventDefault();dz.classList.remove('drag');addFiles(e.dataTransfer.files)});
+  $$('#n-cats input',ov).forEach(function(c){c.onchange=function(){c.parentElement.classList.toggle('on',c.checked)}});
+  $('#x',ov).onclick=closeOv;
+  async function save(status,btn){
+    var title=val(ov,'#n-title').trim();if(!title){toast('제목을 입력해 주세요.');$('#n-title',ov).focus();return}
+    if(FL.some(function(f){return f.st==='up'})){toast('파일을 올리는 중입니다. 잠시 후 다시 눌러 주세요.');return}
+    var bad=FL.filter(function(f){return f.st==='err'});if(bad.length){toast('올리지 못한 파일('+bad.length+'개)을 「빼기」로 지운 뒤 저장해 주세요.');return}
+    if(status==='published'&&n.status!=='published'&&!confirm2(ov,'자문 중인 전체 회원사('+NACTIVE+'곳)의 안내 자료실에 게시합니다. 게시할까요?'))return;
+    var p={title:title,sent_on:val(ov,'#n-date'),cats:$$('#n-cats input:checked',ov).map(function(c){return c.value}),summary:val(ov,'#n-sum'),body:val(ov,'#n-body'),item_no:val(ov,'#n-item')};
+    $$('.mact .btn',ov).forEach(function(b){b.disabled=true});var t0=btn.textContent;btn.textContent='저장하는 중…';
+    try{await api('law_notice_put',{p_id:isNew?null:n.id,p_payload:p,p_files:FL.map(function(f){return {path:f.path,name:f.name,size:f.size}}),p_status:status,p_deleted:false});
+      closeOv();toast(status==='published'?'회원사 화면에 게시했습니다.':'임시 저장했습니다. 회원사에게는 보이지 않습니다.');
+      nfCall({action:'cleanup',token:TOKEN}).catch(function(){});
+      await loadNotices();renderNot();$('#cNot').textContent=NOTICES.length||'';
+    }catch(e){toast('저장하지 못했습니다: '+e.message);$$('.mact .btn',ov).forEach(function(b){b.disabled=false});btn.textContent=t0}
+  }
+  $('#n-draft',ov).onclick=function(){save('draft',this)};
+  $('#n-pub',ov).onclick=function(){save('published',this)};
+  if($('#n-del',ov))$('#n-del',ov).onclick=async function(){
+    if(!confirm2(ov,'「'+n.title+'」 자료와 첨부파일을 삭제할까요? 회원사 화면에서도 바로 사라집니다.'))return;
+    this.disabled=true;
+    try{await api('law_notice_put',{p_id:n.id,p_payload:{},p_files:[],p_status:null,p_deleted:true});closeOv();toast('삭제했습니다.');
+      nfCall({action:'cleanup',token:TOKEN}).catch(function(){});await loadNotices();renderNot();$('#cNot').textContent=NOTICES.length||''}
+    catch(e){toast('삭제하지 못했습니다: '+e.message);this.disabled=false}
+  };
+}
+function noticeStats(n){
+  var L=null,F='none',SQ='';
+  var ov=openOv('<h3>열람 현황 · '+esc(n.title)+'</h3><div id="sbody"><div class="muted">불러오는 중…</div></div><div class="mact"><button class="btn" id="s-csv" style="margin-right:auto" disabled>지금 보이는 목록 엑셀로 받기</button><button class="btn" id="x">닫기</button></div>');
+  $('#x',ov).onclick=closeOv;
+  function rows(){return L.filter(function(m){return (F==='none'?!m.viewed:F==='view'?!!m.viewed:!!m.downloaded)&&(!SQ||m.name.indexOf(SQ)>=0)})}
+  function drawList(){var R=rows();
+    $('#slist',ov).innerHTML=R.length?'<div class="tw"><table><thead><tr><th>회원사</th><th>마지막 열람</th><th>내려받기</th><th>마지막 접속</th></tr></thead><tbody>'+R.map(function(m){
+      return '<tr><td><b>'+esc(m.name)+'</b></td><td style="white-space:nowrap">'+(m.viewed?ago(m.viewed):'<span class="muted">아직 안 봄</span>')+'</td><td style="white-space:nowrap">'+(m.downloaded?ago(m.downloaded):'<span class="muted">-</span>')+'</td><td style="white-space:nowrap">'+(m.last_login?ago(m.last_login):'<span class="muted">접속 기록 없음</span>')+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">해당하는 회원사가 없습니다.</div>'}
+  function draw(){
+    var v=L.filter(function(m){return m.viewed}).length,d=L.filter(function(m){return m.downloaded}).length;
+    $('#sbody',ov).innerHTML='<div class="note">「열람」은 회원사가 본문을 펼치거나 파일을 내려받은 경우입니다. 자문 중인 회원사만 셉니다.</div>'+
+      '<div class="sum s2" style="margin-bottom:14px"><div class="k main"><span>공개 대상</span><b>'+L.length+'<small>곳</small></b><span>자문 중인 전체 회원사</span></div><div class="k"><span>열어 본 회원사</span><b>'+v+'<small>곳</small></b></div><div class="k"><span>내려받은 회원사</span><b>'+d+'<small>곳</small></b></div><div class="k"><span>아직 안 봄</span><b>'+(L.length-v)+'<small>곳</small></b></div></div>'+
+      '<div class="toolbar"><div class="mseg">'+[['none','아직 안 봄',L.length-v],['view','열어 봄',v],['dl','내려받음',d]].map(function(s){return '<button data-sf="'+s[0]+'" class="'+(F===s[0]?'on':'')+'">'+s[1]+' '+s[2]+'</button>'}).join('')+'</div><span class="sp"></span><input type="search" id="s-q" placeholder="회원사 이름 검색"></div><div id="slist"></div>';
+    drawList();
+    $$('[data-sf]',ov).forEach(function(b){b.onclick=function(){F=b.dataset.sf;$$('[data-sf]',ov).forEach(function(x){x.classList.toggle('on',x===b)});drawList()}});
+    $('#s-q',ov).addEventListener('input',function(){SQ=this.value.trim();drawList()});
+    $('#s-csv',ov).disabled=false;
+  }
+  $('#s-csv',ov).onclick=function(){var R=rows();var c=function(s){return '"'+String(s==null?'':s).replace(/"/g,'""')+'"'};var f=function(s){return s?fmt(new Date(s))+' '+new Date(s).toTimeString().slice(0,5):''};
+    var csv='﻿'+['회원사,마지막 열람,내려받기,마지막 접속'].concat(R.map(function(m){return [c(m.name),c(f(m.viewed)),c(f(m.downloaded)),c(f(m.last_login))].join(',')})).join('\r\n');
+    var url=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download='열람현황_'+n.title.replace(/[\\/:*?"<>|]/g,'').slice(0,40)+'_'+({none:'아직안봄',view:'열어봄',dl:'내려받음'}[F])+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},4000)};
+  api('law_notice_stats',{p_id:n.id}).then(function(r){L=r||[];draw()}).catch(function(e){$('#sbody',ov).innerHTML='<div class="empty">불러오지 못했습니다: '+esc(e.message)+'</div>'});
 }
 
 /* ---------- 관심 이슈 (입법·제도 변화 추적) ---------- */

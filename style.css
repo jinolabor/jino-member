@@ -681,3 +681,44 @@ table.rtb tbody tr:hover td,table.rtb tbody tr:hover th{background:#f1f6ff}
 .dold summary{cursor:pointer;font-weight:700;color:var(--sub)}
 .drow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line);margin-top:10px}
 @media print{#v-docs{display:none!important}}
+/* ---------- 안내 자료실 ---------- */
+.nfi{display:inline-block;min-width:34px;text-align:center;font-size:10.5px;font-weight:800;letter-spacing:.02em;border-radius:2px;padding:1px 4px;color:#fff;background:#868e96}
+.nfi.pdf{background:#c92a2a}.nfi.hwp{background:#1971c2}.nfi.xls{background:#2b8a3e}.nfi.doc{background:#364fc7}
+.ntool{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.ntool input{flex:1 1 280px;max-width:440px;border:1px solid #b9c2cf;padding:10px 12px;font-family:inherit;font-size:15px;border-radius:3px}
+.ntool .ncnt{font-size:14px;color:var(--sub)}.ntool .ncnt b{color:var(--ink)}
+.ncard{background:#fff;border:1px solid var(--line);border-top:2px solid var(--navy);margin-bottom:14px}
+.ncard .nin{display:flex;gap:18px;padding:18px 22px}
+.ncard .ndt{flex:0 0 84px;text-align:center}
+.ncard .ndt b{display:block;font-size:23px;font-weight:800;color:var(--navy);line-height:1.1}
+.ncard .ndt span{display:block;font-size:13px;color:var(--sub);margin-top:3px}
+.ncard .ndt i{display:inline-block;margin-top:8px;background:#e8590c;color:#fff;font-style:normal;font-size:11px;font-weight:800;padding:1px 6px}
+.ncard .nmain{flex:1;min-width:0}
+.ncard .ntags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:5px}
+.ncard .ntags span{background:var(--navy2);color:#fff;font-size:12px;font-weight:700;padding:1px 8px;border-radius:2px}
+.ncard h3{margin:0;font-size:18.5px;line-height:1.45;font-weight:800;color:var(--ink)}
+.ncard h3 button{all:unset;cursor:pointer}.ncard h3 button:hover{color:var(--navy);text-decoration:underline}
+.ncard .nsum{margin:7px 0 0;font-size:15px;line-height:1.7;color:#3b4454;white-space:pre-line}
+.ncard .nfiles{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+.ncard .nfile{display:inline-flex;align-items:center;gap:8px;border:1px solid #c9d3e2;background:#f8fafc;padding:8px 12px;font-family:inherit;font-size:14px;color:var(--ink);cursor:pointer;border-radius:3px;text-align:left;max-width:100%}
+.ncard .nfile:hover{border-color:var(--navy);background:#eef3fb}
+.ncard .nfile .nm{overflow-wrap:anywhere}.ncard .nfile small{color:var(--sub);font-size:12.5px;white-space:nowrap}
+.ncard .nfile .dl{color:var(--navy);font-weight:800;font-size:13px;white-space:nowrap}
+.ncard .nlinks{display:flex;flex-wrap:wrap;gap:18px;margin-top:13px}
+.ncard .nlinks button{all:unset;cursor:pointer;font-size:14.5px;font-weight:700;color:#0b57c4}
+.ncard .nlinks button:hover{text-decoration:underline}
+.ncard .nbody{display:none;margin-top:13px;background:#f8fafc;border:1px solid #e3e7ee;padding:14px 16px;font-size:14.5px;line-height:1.8;color:#3b4454;white-space:pre-line;overflow-wrap:anywhere}
+.ncard.open .nbody{display:block}
+@media(max-width:640px){.ncard .nin{flex-direction:column;gap:6px;padding:16px}.ncard .ndt{flex:none;text-align:left;display:flex;gap:8px;align-items:baseline}.ncard .ndt b{font-size:18px}.ncard .ndt span,.ncard .ndt i{margin:0}}
+/* 관리 화면 */
+.nup{border:2px dashed #b9c6dc;border-radius:10px;background:#f8fafd;padding:14px;text-align:center;color:var(--sub);font-size:14px}
+.nup.drag{border-color:var(--navy);background:#eef3fb}
+.nup label{color:#0b57c4;font-weight:700;cursor:pointer;text-decoration:underline}
+.nfl{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.nfl .r{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;background:#fff}
+.nfl .r .nm{flex:1;min-width:0;overflow-wrap:anywhere}.nfl .r small{color:var(--sub)}
+.nfl .r.err{border-color:#ffc9c9;background:#fff5f5}
+.ncats{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px}
+.ncats label{border:1px solid #ced4da;border-radius:99px;padding:3px 11px;font-size:13.5px;cursor:pointer;user-select:none}
+.ncats label.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.ncats input{display:none}

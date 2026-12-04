@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=202612040438">
+<link rel="stylesheet" href="style.css?v=202612040453">
 </head>
 <body>
 
@@ -25,6 +25,7 @@
      <li><i>⚖️</i><div><b>개정 전·후 조문 비교</b><span>근거 조문, 바뀐 내용, 실무상 유의사항과 법령 원문 바로가기</span></div></li>
      <li><i>📰</i><div><b>매월 노동법 업데이트</b><span>매월 초 새 개정·입법예고 소식을 노무그룹지노가 검토해 게시합니다</span></div></li>
      <li><i>📊</i><div><b>각종 고시금액</b><span>최저임금·4대보험 요율·산재보상 기준금액·건설업 노임단가 등을 연도별 표로</span></div></li>
+     <li><i>📨</i><div><b>안내 자료실</b><span>노무그룹지노가 메일로 보내 드린 안내문과 첨부자료를 언제든 다시 내려받기</span></div></li>
      <li><i>🖨</i><div><b>인쇄·PDF 저장</b><span>요약본·상세본·고시금액표를 내려받아 사내 보고·교육 자료로 활용</span></div></li>
     </ul>
    </div>
@@ -73,6 +74,7 @@
   <button class="tab" data-t="todo">개정사항<span class="cnt" id="cntTodo"></span></button>
   <button class="tab" data-t="month">월별 업데이트<span class="new" id="newMonth" hidden>NEW</span></button>
   <button class="tab" data-t="rates">각종 고시금액</button>
+  <button class="tab" data-t="not">안내 자료실<span class="new" id="newNot" hidden>NEW</span></button>
   <button class="tab" data-t="docs" id="tabDocs" hidden>우리 회사 취업규칙</button>
  </div></nav>
  <main class="wrap">
@@ -80,6 +82,7 @@
   <section id="v-todo"></section>
   <section id="v-month" hidden></section>
   <section id="v-rates" hidden></section>
+  <section id="v-not" hidden></section>
   <section id="v-docs" hidden></section>
  </main>
  <footer><div class="fb">
@@ -90,7 +93,7 @@
 </div>
 <div class="loading" id="loading" hidden>불러오는 중…</div>
 
-<script src="common.js?v=202612040438"></script>
+<script src="common.js?v=202612040453"></script>
 <script>
 var TOKEN='',ME=null,P={},ITEMS=[],ISSUES=[],RATES=[],RCAT='',CHECKS={},TAB='todo',F='open',ALLF={cat:''},CUR_ISSUE=null,OPEN=new Set(),PROF_OPEN=false;
 var TKEY='jino-law-member-token';
@@ -119,7 +122,7 @@ function logout(msg){
 }
 $('#btnOut').onclick=function(){logout('')};
 function todoPrint(mode){var L=ALLF.cat?ITEMS.filter(function(o){return (o.cats||[]).indexOf(ALLF.cat)>=0}):ITEMS;printDialog({who:ME.name+' 전용',mineItems:L,allItems:ITEMS,checks:{},mineLabel:ALLF.cat||''},mode)}
-$('#btnPrint').onclick=function(){if(TAB==='docs'){toast('취업규칙은 파일을 내려받아 인쇄해 주세요.');return}if(TAB==='rates')ratesPrint(RATES,RCAT,ME.name+' 전용');else todoPrint('sum')};
+$('#btnPrint').onclick=function(){if(TAB==='not'){toast('안내 자료는 첨부파일을 내려받아 인쇄해 주세요.');return}if(TAB==='docs'){toast('취업규칙은 파일을 내려받아 인쇄해 주세요.');return}if(TAB==='rates')ratesPrint(RATES,RCAT,ME.name+' 전용');else todoPrint('sum')};
 async function api(fn,args){
   try{return await rpcCall(fn,Object.assign({p_token:TOKEN},args||{}))}
   catch(e){if(e.code==='denied'){logout('로그인이 만료되었습니다. 다시 로그인해 주세요.')}throw e}
@@ -136,6 +139,7 @@ async function boot(){
     ISSUES=c.issues||[];RATES=c.rates||[];
     DOCPW='';DOCS=null;DOCS_ON=false;try{var ds=await rpcCall('law_docs_status',{p_token:TOKEN});DOCS_ON=!!(ds&&ds.enabled)}catch(e){}
     $('#tabDocs').hidden=!DOCS_ON;
+    await loadNots();$('#newNot').hidden=!NOTS.some(nNew);
     $('#meName').textContent=ME.name;$('#footName').textContent=ME.name;
     document.title=ME.name+' 전용 · '+SET.period+' 노동관계법령 개정 안내 | 노무그룹지노';
     PROF_OPEN=false; // 회사 정보 확인 단계는 화면에서 뺌 (저장된 정보는 유지)
@@ -144,9 +148,59 @@ async function boot(){
     renderAll();window.scrollTo(0,0);
   }catch(e){$('#loading').hidden=true;if(e.code!=='denied'){$('#login').hidden=false;say('자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',true)}}
 }
-function renderAll(){renderProf();renderTodo();renderMonth();renderRates();renderDocs();if(TAB==='docs'&&!DOCS_ON)TAB='todo';setTab(TAB)}
-function setTab(t){TAB=t;$$('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});['todo','month','rates','docs'].forEach(function(k){$('#v-'+k).hidden=k!==t})}
+function renderAll(){renderProf();renderTodo();renderMonth();renderRates();renderNot();renderDocs();if(TAB==='docs'&&!DOCS_ON)TAB='todo';setTab(TAB)}
+function setTab(t){TAB=t;$$('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});['todo','month','rates','not','docs'].forEach(function(k){$('#v-'+k).hidden=k!==t})}
 $$('.tab').forEach(function(b){b.onclick=function(){setTab(b.dataset.t);window.scrollTo({top:0,behavior:'smooth'})}});
+
+/* ---------- 안내 자료실 ---------- */
+var NOTS=[],NSEEN={},NF={y:'',cat:'',q:''},NOPEN=new Set();
+async function loadNots(){try{var r=await api('law_notice_list');NOTS=r.notices||[];NSEEN={};(r.seen||[]).forEach(function(id){NSEEN[id]=1})}catch(e){if(e.code==='denied')throw e;NOTS=[]}}
+function nNew(n){return !NSEEN[n.id]&&n.published_at&&(Date.now()-new Date(n.published_at))<30*864e5}
+function nYear(n){return (n.sent_on||n.published_at||'').slice(0,4)}
+function nMark(id){if(NSEEN[id])return;NSEEN[id]=1;api('law_notice_view',{p_id:id}).catch(function(){});$('#newNot').hidden=!NOTS.some(nNew)}
+function renderNot(){
+  var v=$('#v-not');
+  var years=[];NOTS.forEach(function(n){var y=nYear(n);if(y&&years.indexOf(y)<0)years.push(y)});years.sort().reverse();
+  var cats=CATS.filter(function(c){return NOTS.some(function(n){return (n.cats||[]).indexOf(c)>=0})});
+  if(NF.y&&years.indexOf(NF.y)<0)NF.y='';if(NF.cat&&cats.indexOf(NF.cat)<0)NF.cat='';
+  var side='<aside class="lnb"><div class="lnbh">연도별 보기</div><ul>'+
+    '<li><button class="'+(!NF.y?'on':'')+'" data-ny=""><span>📨 전체</span><em>'+NOTS.length+'</em></button></li>'+
+    years.map(function(y){return '<li><button class="'+(NF.y===y?'on':'')+'" data-ny="'+y+'"><span>'+y+'년</span><em>'+NOTS.filter(function(n){return nYear(n)===y}).length+'</em></button></li>'}).join('')+'</ul>'+
+    (cats.length?'<div class="lnbh sub">분야별 보기</div><ul class="jump">'+'<li><button data-nc=""'+(!NF.cat?' class="on"':'')+'><span>전체 분야</span></button></li>'+cats.map(function(c){return '<li><button data-nc="'+esc(c)+'"'+(NF.cat===c?' class="on"':'')+'><span>'+esc(c)+'</span></button></li>'}).join('')+'</ul>':'')+
+    '<div class="lnbinfo"><b>자료 안내</b>노무그룹지노가 메일로 안내드린 자료를 모아 두었습니다. 메일을 찾지 못하셔도 이곳에서 언제든 다시 내려받으실 수 있습니다.</div>'+CONTACT_HTML+'</aside>';
+  var h='<div class="crumb">홈 <i>›</i> 안내 자료실'+(NF.y?' <i>›</i> '+NF.y+'년':'')+(NF.cat?' <i>›</i> '+esc(NF.cat):'')+'</div><h2 class="ptitle">안내 자료실</h2>'+
+    '<div class="ntool"><input type="search" id="nq" placeholder="제목·내용 검색 (예: 건강보험, 산업안전)" aria-label="자료 검색" value="'+esc(NF.q)+'"><span class="ncnt" id="ncnt"></span></div><div id="nlist"></div>';
+  v.innerHTML='<div class="lay">'+side+'<div class="cont">'+h+'</div></div>';
+  $$('[data-ny]',v).forEach(function(b){b.onclick=function(){NF.y=b.dataset.ny;renderNot()}});
+  $$('[data-nc]',v).forEach(function(b){b.onclick=function(){NF.cat=b.dataset.nc;renderNot()}});
+  $('#nq').addEventListener('input',function(){NF.q=this.value.trim();drawNots()});
+  drawNots();
+}
+function drawNots(){
+  var q=NF.q;
+  var L=NOTS.filter(function(n){return (!NF.y||nYear(n)===NF.y)&&(!NF.cat||(n.cats||[]).indexOf(NF.cat)>=0)&&(!q||[n.title,n.summary,n.body].concat((n.files||[]).map(function(f){return f.name})).join('\n').indexOf(q)>=0)});
+  $('#ncnt').innerHTML='전체 <b>'+L.length+'</b>건 · 최신순';
+  var box=$('#nlist');
+  if(!NOTS.length){box.innerHTML='<div class="empty">아직 올라온 자료가 없습니다. 노무그룹지노가 메일로 안내드리는 자료가 이곳에 차례로 올라옵니다.</div>';return}
+  box.innerHTML=L.length?L.map(function(n){
+    var d=pd(n.sent_on)||(n.published_at?new Date(n.published_at):null),op=NOPEN.has(n.id);
+    return '<article class="ncard'+(op?' open':'')+'" data-nid="'+esc(n.id)+'"><div class="nin">'+
+      '<div class="ndt"><b>'+(d?String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0'):'-')+'</b><span>'+(d?d.getFullYear():'')+'</span>'+(nNew(n)?'<i>NEW</i>':'')+'</div>'+
+      '<div class="nmain">'+((n.cats||[]).length?'<div class="ntags">'+n.cats.map(function(c){return '<span>'+esc(c)+'</span>'}).join('')+'</div>':'')+
+      '<h3>'+(n.body?'<button data-nopen>'+esc(n.title)+'</button>':esc(n.title))+'</h3>'+
+      (n.summary?'<p class="nsum">'+esc(n.summary)+'</p>':'')+
+      (n.body?'<div class="nbody">'+nfBody(n.body)+'</div>':'')+
+      ((n.files||[]).length?'<div class="nfiles">'+n.files.map(function(f){return '<button class="nfile" data-nfile="'+esc(f.id)+'" title="내려받기">'+nfIcon(f.name)+'<span class="nm">'+esc(f.name)+'</span><small>'+nfSize(f.size)+'</small><span class="dl">내려받기 ↓</span></button>'}).join('')+'</div>':'')+
+      ((n.body||n.item_no)?'<div class="nlinks">'+(n.body?'<button data-nopen>'+(op?'본문 접기 ▴':'본문 전체 보기 ▾')+'</button>':'')+(n.item_no&&ITEMS.some(function(o){return o.no===n.item_no})?'<button data-goitem="'+n.item_no+'">관련 개정사항 보기 ›</button>':'')+'</div>':'')+
+      '</div></div></article>'}).join(''):'<div class="empty">찾는 자료가 없습니다. 검색어나 분야를 바꿔 보세요.</div>';
+  $$('[data-nopen]',box).forEach(function(b){b.onclick=function(){var c=b.closest('.ncard'),id=c.dataset.nid;c.classList.toggle('open');var o=c.classList.contains('open');
+    if(o){NOPEN.add(id);nMark(id)}else NOPEN.delete(id);$$('.nlinks [data-nopen]',c).forEach(function(x){x.textContent=o?'본문 접기 ▴':'본문 전체 보기 ▾'})}});
+  $$('[data-nfile]',box).forEach(function(b){b.onclick=async function(){
+    var c=b.closest('.ncard'),dl=$('.dl',b),t0=dl.textContent;b.disabled=true;dl.textContent='받는 중…';
+    try{await nfDownload(TOKEN,b.dataset.nfile,false);NSEEN[c.dataset.nid]=1;$('#newNot').hidden=!NOTS.some(nNew)}
+    catch(e){if(e.code==='denied')logout('로그인이 만료되었습니다. 다시 로그인해 주세요.');else toast('내려받지 못했습니다. 잠시 후 다시 시도해 주세요.')}
+    finally{b.disabled=false;dl.textContent=t0}}});
+}
 
 /* ---------- 우리 회사 취업규칙 ---------- */
 var DOCS_ON=false,DOCPW='',DOCS=null;

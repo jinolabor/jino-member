@@ -256,3 +256,27 @@ function ratesPrint(R,cat,who,only){
   d.querySelector('[data-go]').onclick=function(){if(cur().length)printRaw(ratesHtml(cur(),lab(),who))};
   draw();
 }
+
+/* ---------- 안내 자료실 공통 (첨부파일은 비공개 보관함, 함수 law-notice-file 로 주고받음) ---------- */
+var NF_URL=SB_URL+'/functions/v1/law-notice-file';
+var NF_EXT=/\.(pdf|hwp|hwpx|xlsx|xls|docx|doc)$/i, NF_MAX=20*1024*1024;
+function nfSize(n){n=+n||0;return n>=1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB'}
+function nfKind(name){var e=(String(name).match(/\.([a-z0-9]+)$/i)||[])[1]||'';e=e.toLowerCase();return e==='pdf'?'pdf':/^hwp/.test(e)?'hwp':/^xls/.test(e)?'xls':/^doc/.test(e)?'doc':'etc'}
+function nfIcon(name){var k=nfKind(name);return '<span class="nfi '+k+'">'+({pdf:'PDF',hwp:'HWP',xls:'XLS',doc:'DOC'}[k]||'FILE')+'</span>'}
+async function nfCall(body){
+  var r=await fetch(NF_URL,{method:'POST',headers:{'apikey':SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  var j=null;try{j=await r.json()}catch(e){}
+  if(j&&j.error==='denied'){var e=new Error('denied');e.code='denied';throw e}
+  if(!j)throw new Error('서버 오류 (HTTP '+r.status+')');
+  return j;
+}
+async function nfDownload(token,fileId,team){
+  var j=await nfCall({action:'download',token:token,file:fileId,team:!!team});
+  if(!j.ok)throw new Error(j.error==='notfound'?'파일을 찾을 수 없습니다':(j.error||'내려받지 못했습니다'));
+  var r=await fetch(j.url);if(!r.ok)throw new Error('파일을 받지 못했습니다 (HTTP '+r.status+')');
+  var b=await r.blob(),url=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=url;a.download=j.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},5000);
+}
+function nfBody(t){
+  return esc(String(t||'').replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').trim()).replace(/https:\/\/[^\s<]+/g,function(u){var tail=(u.match(/[).,]+$/)||[''])[0];u=u.slice(0,u.length-tail.length);return '<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>'+tail});
+}
