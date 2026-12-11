@@ -722,3 +722,22 @@ table.rtb tbody tr:hover td,table.rtb tbody tr:hover th{background:#f1f6ff}
 .ncats label{border:1px solid #ced4da;border-radius:99px;padding:3px 11px;font-size:13.5px;cursor:pointer;user-select:none}
 .ncats label.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .ncats input{display:none}
+
+/* 각종 서식 */
+.ftbl{background:#fff;border:1px solid var(--line);border-top:2px solid var(--navy)}
+.fgh{background:#f5f7fa;color:var(--navy);font-weight:800;font-size:15.5px;padding:10px 16px;border-bottom:1px solid var(--line);border-top:1px solid var(--line)}
+.fgh:first-child{border-top:0}
+.frow{display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid #eef1f5}
+.frow:last-child{border-bottom:0}.frow:hover{background:#f8fafd}
+.fno{flex:none;width:52px;font-size:13.5px;font-weight:700;color:var(--sub);font-variant-numeric:tabular-nums}
+.fno .fadd{font-style:normal;font-size:12px;font-weight:800;color:#b08d2e;border:1px solid #e9d9a6;background:#fffaeb;border-radius:2px;padding:1px 6px}
+.fnm{flex:1;min-width:0;font-size:16px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.fnm small{display:block;font-size:13.5px;font-weight:400;color:var(--sub)}
+.fbt{flex:none;display:flex;gap:6px}
+.fdl{border:1px solid #c9d3e2;background:#fff;padding:5px 6px;border-radius:3px;cursor:pointer;line-height:1}
+.fdl:hover{border-color:var(--navy);background:#eef3fb}
+.fdl .nfi{font-style:normal;min-width:40px;font-size:12.5px;padding:3px 5px}
+.fdl.ing{opacity:.45;cursor:progress}
+.fnote{margin:14px 2px 0;font-size:13.5px;color:var(--sub)}
+@media(max-width:640px){.frow{flex-wrap:wrap;gap:6px 10px}.fnm{flex:1 1 70%}.fbt{width:100%;padding-left:62px}.fdl{flex:1}.fdl .nfi{display:block}}
+@media print{#v-forms{display:none!important}}

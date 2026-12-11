@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=202612040453">
+<link rel="stylesheet" href="style.css?v=202612110152">
 </head>
 <body>
 
@@ -75,6 +75,7 @@
   <button class="tab" data-t="month">월별 업데이트<span class="new" id="newMonth" hidden>NEW</span></button>
   <button class="tab" data-t="rates">각종 고시금액</button>
   <button class="tab" data-t="not">안내 자료실<span class="new" id="newNot" hidden>NEW</span></button>
+  <button class="tab" data-t="forms">각종 서식</button>
   <button class="tab" data-t="docs" id="tabDocs" hidden>우리 회사 취업규칙</button>
  </div></nav>
  <main class="wrap">
@@ -83,6 +84,7 @@
   <section id="v-month" hidden></section>
   <section id="v-rates" hidden></section>
   <section id="v-not" hidden></section>
+  <section id="v-forms" hidden></section>
   <section id="v-docs" hidden></section>
  </main>
  <footer><div class="fb">
@@ -93,7 +95,7 @@
 </div>
 <div class="loading" id="loading" hidden>불러오는 중…</div>
 
-<script src="common.js?v=202612040453"></script>
+<script src="common.js?v=202612110152"></script>
 <script>
 var TOKEN='',ME=null,P={},ITEMS=[],ISSUES=[],RATES=[],RCAT='',CHECKS={},TAB='todo',F='open',ALLF={cat:''},CUR_ISSUE=null,OPEN=new Set(),PROF_OPEN=false;
 var TKEY='jino-law-member-token';
@@ -122,7 +124,7 @@ function logout(msg){
 }
 $('#btnOut').onclick=function(){logout('')};
 function todoPrint(mode){var L=ALLF.cat?ITEMS.filter(function(o){return (o.cats||[]).indexOf(ALLF.cat)>=0}):ITEMS;printDialog({who:ME.name+' 전용',mineItems:L,allItems:ITEMS,checks:{},mineLabel:ALLF.cat||''},mode)}
-$('#btnPrint').onclick=function(){if(TAB==='not'){toast('안내 자료는 첨부파일을 내려받아 인쇄해 주세요.');return}if(TAB==='docs'){toast('취업규칙은 파일을 내려받아 인쇄해 주세요.');return}if(TAB==='rates')ratesPrint(RATES,RCAT,ME.name+' 전용');else todoPrint('sum')};
+$('#btnPrint').onclick=function(){if(TAB==='not'){toast('안내 자료는 첨부파일을 내려받아 인쇄해 주세요.');return}if(TAB==='forms'){toast('서식은 파일을 내려받아 인쇄해 주세요.');return}if(TAB==='docs'){toast('취업규칙은 파일을 내려받아 인쇄해 주세요.');return}if(TAB==='rates')ratesPrint(RATES,RCAT,ME.name+' 전용');else todoPrint('sum')};
 async function api(fn,args){
   try{return await rpcCall(fn,Object.assign({p_token:TOKEN},args||{}))}
   catch(e){if(e.code==='denied'){logout('로그인이 만료되었습니다. 다시 로그인해 주세요.')}throw e}
@@ -137,7 +139,7 @@ async function boot(){
     ME=c.me;P=ME.profile||{};CHECKS=c.checks||{};
     ITEMS=(c.items||[]).map(prep).sort(function(a,b){return (a.dt?a.dt:9e15)-(b.dt?b.dt:9e15)||a.no-b.no});
     ISSUES=c.issues||[];RATES=c.rates||[];
-    DOCPW='';DOCS=null;DOCS_ON=false;try{var ds=await rpcCall('law_docs_status',{p_token:TOKEN});DOCS_ON=!!(ds&&ds.enabled)}catch(e){}
+    FM=null;FMF={c:'',q:''};    DOCPW='';DOCS=null;DOCS_ON=false;try{var ds=await rpcCall('law_docs_status',{p_token:TOKEN});DOCS_ON=!!(ds&&ds.enabled)}catch(e){}
     $('#tabDocs').hidden=!DOCS_ON;
     await loadNots();$('#newNot').hidden=!NOTS.some(nNew);
     $('#meName').textContent=ME.name;$('#footName').textContent=ME.name;
@@ -149,8 +151,79 @@ async function boot(){
   }catch(e){$('#loading').hidden=true;if(e.code!=='denied'){$('#login').hidden=false;say('자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',true)}}
 }
 function renderAll(){renderProf();renderTodo();renderMonth();renderRates();renderNot();renderDocs();if(TAB==='docs'&&!DOCS_ON)TAB='todo';setTab(TAB)}
-function setTab(t){TAB=t;$$('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});['todo','month','rates','not','docs'].forEach(function(k){$('#v-'+k).hidden=k!==t})}
+function setTab(t){TAB=t;$$('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});['todo','month','rates','not','forms','docs'].forEach(function(k){$('#v-'+k).hidden=k!==t});if(t==='forms')fmOpen()}
 $$('.tab').forEach(function(b){b.onclick=function(){setTab(b.dataset.t);window.scrollTo({top:0,behavior:'smooth'})}});
+
+/* ---------- 각종 서식 (인사노무 서식 모음) ----------
+   목록·푸는 열쇠는 로그인한 회원사에게만 서버(law_forms_open)가 내려 줍니다. 이 파일에는 열쇠를 넣지 않습니다. */
+var FM=null,FMF={c:'',q:''},FMBUSY=false;
+var FEXT=[['xlsx','엑셀','xls'],['pdf','PDF','pdf'],['hwpx','한글','hwp'],['docx','워드','doc']];
+var FMIME={xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pdf:'application/pdf',hwpx:'application/hwp+zip',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+function fmB64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function fmSave(bytes,name,ext){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:FMIME[ext]||'application/octet-stream'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}
+function fmName(s){return String(s).replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim()}
+function fmRows(){
+  var L=[];if(!FM)return L;
+  (FM.man||[]).forEach(function(g){(g.f||[]).forEach(function(f){L.push({no:f[0],name:f[1],c:g.c,cn:g.n,ex:null})})});
+  (FM.extra||[]).forEach(function(x){L.push({no:'',id:x.id,name:x.name,note:x.note||'',c:x.c||'',cn:x.cn||'추가 서식',ex:x.files||{}})});
+  return L;
+}
+async function fmOpen(){
+  if(FM||FMBUSY)return;FMBUSY=true;
+  $('#v-forms').innerHTML='<div class="empty">서식 목록을 불러오는 중입니다…</div>';
+  try{var r=await api('law_forms_open');if(!r||!r.ok)throw new Error('x');FM=r;renderForms()}
+  catch(e){if(e.code!=='denied')$('#v-forms').innerHTML='<div class="empty">서식 목록을 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요.</div>'}
+  FMBUSY=false;
+}
+function renderForms(){
+  var v=$('#v-forms');if(!FM){v.innerHTML='';return}
+  var all=fmRows(),cats=[];
+  all.forEach(function(r){var k=r.c+'|'+r.cn;if(!cats.some(function(c){return c.k===k}))cats.push({k:k,c:r.c,n:r.cn})});
+  cats.forEach(function(c){c.cnt=all.filter(function(r){return r.c+'|'+r.cn===c.k}).length});
+  if(FMF.c&&!cats.some(function(c){return c.k===FMF.c}))FMF.c='';
+  var side='<aside class="lnb"><div class="lnbh">분야별 보기</div><ul>'+
+    '<li><button class="'+(!FMF.c?'on':'')+'" data-fc=""><span>📁 전체</span><em>'+all.length+'</em></button></li>'+
+    cats.map(function(c){return '<li><button class="'+(FMF.c===c.k?'on':'')+'" data-fc="'+esc(c.k)+'"><span>'+esc(c.n)+'</span><em>'+c.cnt+'</em></button></li>'}).join('')+'</ul>'+
+    '<div class="lnbinfo"><b>서식 안내</b>노무그룹지노가 회원사에 제공하는 인사노무 서식입니다. 엑셀·PDF·한글·워드 가운데 편한 형식으로 내려받아 회사 사정에 맞게 고쳐 쓰시면 됩니다.</div>'+CONTACT_HTML+'</aside>';
+  var cur=cats.filter(function(c){return c.k===FMF.c})[0];
+  var h='<div class="crumb">홈 <i>›</i> 각종 서식'+(cur?' <i>›</i> '+esc(cur.n):'')+'</div><h2 class="ptitle">각종 서식</h2>'+
+    '<div class="ntool"><input type="search" id="fq" placeholder="서식 이름 검색 (예: 사직서, 연차, 서약서)" aria-label="서식 검색" value="'+esc(FMF.q)+'"><span class="ncnt" id="fcnt"></span></div><div id="flist"></div>'+
+    '<p class="fnote">※ 서식은 일반적인 사업장을 기준으로 만든 것입니다. 회사 규정·사정과 다른 부분은 고쳐서 쓰시고, 판단이 어려운 경우 담당 노무사에게 문의해 주세요.</p>';
+  v.innerHTML='<div class="lay">'+side+'<div class="cont">'+h+'</div></div>';
+  $$('[data-fc]',v).forEach(function(b){b.onclick=function(){FMF.c=b.dataset.fc;renderForms()}});
+  $('#fq').oninput=function(){FMF.q=this.value;fmList()};
+  fmList();
+}
+function fmList(){
+  var q=FMF.q.replace(/\s+/g,'').toLowerCase();
+  var L=fmRows().filter(function(r){return (!FMF.c||r.c+'|'+r.cn===FMF.c)&&(!q||(r.no+r.name+r.cn+(r.note||'')).replace(/\s+/g,'').toLowerCase().indexOf(q)>=0)});
+  $('#fcnt').innerHTML='<b>'+L.length+'</b>종';
+  if(!L.length){$('#flist').innerHTML='<div class="empty">찾으시는 서식이 없습니다. 검색어를 바꿔 보시거나 필요한 서식을 문의해 주세요.</div>';return}
+  var last='';
+  $('#flist').innerHTML='<div class="ftbl">'+L.map(function(r){
+    var k=r.c+'|'+r.cn,hd='';if(k!==last){last=k;hd='<div class="fgh">'+esc(r.cn)+'</div>'}
+    var bt=FEXT.filter(function(e){return !r.ex||r.ex[e[0]]}).map(function(e){return '<button class="fdl" data-fn="'+esc(r.no)+'" data-fi="'+esc(r.id||'')+'" data-fe="'+e[0]+'" title="'+esc(r.name)+' — '+e[1]+' 파일 내려받기"><i class="nfi '+e[2]+'">'+e[1]+'</i></button>'}).join('');
+    return hd+'<div class="frow"><span class="fno">'+(r.no?esc(r.no):'<i class="fadd">추가</i>')+'</span><span class="fnm">'+esc(r.name)+(r.note?'<small>'+esc(r.note)+'</small>':'')+'</span><span class="fbt">'+bt+'</span></div>'}).join('')+'</div>';
+  $$('.fdl',$('#flist')).forEach(function(b){b.onclick=function(){fmDown(b)}});
+}
+async function fmDown(b){
+  if(b.disabled)return;var no=b.dataset.fn,id=b.dataset.fi,ext=b.dataset.fe;b.disabled=true;b.classList.add('ing');
+  try{
+    if(id){
+      var r=await api('law_forms_file',{p_id:id,p_ext:ext});if(!r||!r.ok)throw new Error('x');
+      fmSave(fmB64(r.data),r.fname||(fmName((FM.extra.filter(function(x){return x.id===id})[0]||{}).name||'서식')+'.'+ext),ext);
+    }else{
+      var res=await fetch(FM.base+no+'.'+ext+'.enc',{cache:'force-cache'});if(!res.ok)throw new Error('x');
+      var buf=new Uint8Array(await res.arrayBuffer());
+      var key=await crypto.subtle.importKey('raw',fmB64(FM.k),'AES-GCM',false,['decrypt']);
+      var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12),additionalData:new TextEncoder().encode(no+'.'+ext)},key,buf.slice(12));
+      var nm='';fmRows().some(function(r){if(r.no===no){nm=r.name;return true}});
+      fmSave(new Uint8Array(pt),no+'_'+fmName(nm)+'.'+ext,ext);
+    }
+    api('law_forms_hit',{p_form:no||id,p_ext:ext}).catch(function(){});
+  }catch(e){if(e.code!=='denied')toast('내려받지 못했습니다. 잠시 뒤 다시 눌러 주세요.')}
+  b.disabled=false;b.classList.remove('ing');
+}
 
 /* ---------- 안내 자료실 ---------- */
 var NOTS=[],NSEEN={},NF={y:'',cat:'',q:''},NOPEN=new Set();
