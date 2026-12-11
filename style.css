@@ -741,3 +741,22 @@ table.rtb tbody tr:hover td,table.rtb tbody tr:hover th{background:#f1f6ff}
 .fnote{margin:14px 2px 0;font-size:13.5px;color:var(--sub)}
 @media(max-width:640px){.frow{flex-wrap:wrap;gap:6px 10px}.fnm{flex:1 1 70%}.fbt{width:100%;padding-left:62px}.fdl{flex:1}.fdl .nfi{display:block}}
 @media print{#v-forms{display:none!important}}
+
+/* 관리 화면: 서식 내려받기 현황 */
+.fshead{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:16px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.fssub{font-size:14.5px;color:var(--sub)}
+.fstool{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.fstool input{flex:1 1 240px;max-width:380px;border:1px solid #b9c2cf;padding:9px 12px;font-family:inherit;font-size:15px;border-radius:3px}
+table.fstb{font-size:15.5px}
+table.fstb tbody th small{display:block;font-size:13px;font-weight:400;color:var(--sub)}
+table.fstb td{text-align:center}
+tr.fsr{cursor:pointer}tr.fsr:hover th,tr.fsr:hover td{background:#eef3fb}
+tr.fsr.op th,tr.fsr.op td{background:#e6eefb}
+.fsmore{font-size:13px;color:var(--navy);font-weight:700;white-space:nowrap}
+tr.fsd td{padding:0;background:#fbfcfe;text-align:left}
+tr.fsd ul{list-style:none;margin:0;padding:6px 14px 10px 26px}
+tr.fsd li{display:flex;gap:12px;align-items:baseline;padding:6px 0;border-bottom:1px dashed #e3e7ee;font-size:15px}
+tr.fsd li:last-child{border-bottom:0}
+tr.fsd li .a{flex:1;min-width:0;font-weight:600}tr.fsd li .a i{font-style:normal;font-size:13px;color:var(--sub);font-weight:700;margin-right:8px}
+tr.fsd li .b{color:var(--sub);font-size:13.5px}tr.fsd li .c{width:50px;text-align:right}tr.fsd li .d{width:92px;text-align:right;color:var(--sub);font-variant-numeric:tabular-nums}
+table.fstb tbody th{font-size:16px;padding:12px 14px}

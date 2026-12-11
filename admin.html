@@ -6,7 +6,7 @@
 <title>[TEAM JINO] 개정법 안내 관리 | 노무그룹지노</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=202612110152">
+<link rel="stylesheet" href="style.css?v=202612110157">
 <style>
 .adm table{width:100%;border-collapse:collapse;background:#fff;font-size:14.5px}
 .adm th,.adm td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
@@ -76,6 +76,7 @@
   <button class="tab" data-t="rates">📊 각종 고시금액<span class="cnt" id="cRates"></span></button>
   <button class="tab" data-t="watch">🔭 관심 이슈<span class="cnt" id="cWatch"></span></button>
   <button class="tab" data-t="not">📨 안내 자료실<span class="cnt" id="cNot"></span></button>
+  <button class="tab" data-t="fs">📑 서식 현황</button>
  </div></nav>
  <main class="wrap">
   <section id="v-dash"></section>
@@ -85,11 +86,12 @@
   <section id="v-rates" hidden></section>
   <section id="v-watch" hidden></section>
   <section id="v-not" hidden></section>
+  <section id="v-fs" hidden></section>
  </main>
 </div>
 <div id="ovRoot"></div>
 
-<script src="common.js?v=202612110152"></script>
+<script src="common.js?v=202612110157"></script>
 <script>
 /* ---------- JINO 열쇠 (주소록·급여대행과 같은 구성원 비밀번호) ---------- */
 var KEY_URL='https://raw.githubusercontent.com/jinolabor/config-files/main/key.json', KEY_URLS=[KEY_URL,'https://raw.githubusercontent.com/dhkim0629-ops/config-files/main/key.json'];
@@ -121,7 +123,7 @@ $('#lform').onsubmit=async function(ev){
   }catch(e){say('열지 못했습니다: '+(e&&e.message||e),true)}
   finally{$('#lgo').disabled=false}
 };
-function lock(msg){TOKEN='';ME=null;AKEY=null;ADDR=[];$('#app').hidden=true;$('#login').hidden=false;closeOv();say(msg||'',!!msg);setTimeout(function(){$('#pw').focus()},50)}
+function lock(msg){FS=null;TOKEN='';ME=null;AKEY=null;ADDR=[];$('#app').hidden=true;$('#login').hidden=false;closeOv();say(msg||'',!!msg);setTimeout(function(){$('#pw').focus()},50)}
 $('#btnLock').onclick=function(){lock('')};
 function adminPrint(mode){printDialog({who:'',mineItems:ITEMS.filter(function(o){return !o.cond}),allItems:ITEMS,checks:{},mineLabel:'모든 회사 공통',allFirst:true},mode)}
 $('#btnPrint').onclick=function(){if(TAB==='rates')ratesPrint(RATES,'','');else adminPrint('sum')};
@@ -146,8 +148,49 @@ function render(){
   $('#cIss').textContent=ISSUES.length;$('#cItems').textContent=ITEMS.length;$('#cRates').textContent=RATES.length;$('#cWatch').textContent=WATCH.filter(wOpen).length||'';
   renderDash();renderMem();renderIss();renderItems();renderRates();renderWatch();renderNot();$('#cNot').textContent=NOTICES.length||'';setTab(TAB);
 }
-function setTab(t){TAB=t;$$('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});['dash','mem','iss','items','rates','watch','not'].forEach(function(k){$('#v-'+k).hidden=k!==t})}
+function setTab(t){TAB=t;$$('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});['dash','mem','iss','items','rates','watch','not','fs'].forEach(function(k){$('#v-'+k).hidden=k!==t});if(t==='fs')fsLoad()}
 $$('.tab').forEach(function(b){b.onclick=function(){setTab(b.dataset.t)}});
+
+/* ---------- 서식 현황 (회원사가 「각종 서식」에서 내려받은 기록) ---------- */
+var FS=null,FSV={v:'co',q:''},FSOPEN={};
+var FSEXT={xlsx:'엑셀',pdf:'PDF',hwpx:'한글',docx:'워드'};
+async function fsLoad(force){
+  if(FS&&!force){return}
+  $('#v-fs').innerHTML='<div class="empty">내려받기 기록을 불러오는 중입니다…</div>';
+  try{var r=await api('law_forms_stats');if(!r||!r.ok)throw new Error('불러오지 못했습니다');
+    var nm={};(r.man||[]).forEach(function(g){(g.f||[]).forEach(function(f){nm[f[0]]={name:f[1],cn:g.n}})});(r.extra||[]).forEach(function(x){nm[x.id]={name:x.name,cn:(x.cn||'')+' · 추가 서식',add:1}});
+    FS={rows:(r.rows||[]).map(function(x){var i=nm[x.f]||{name:'(지워진 서식)',cn:''};return {m:x.m,f:x.f,no:i.add?'추가':x.f,name:i.name,cn:i.cn,n:x.n,last:x.last,exts:x.exts||[]}}),members:r.members||0};
+    renderFs()}
+  catch(e){if(e.code!=='denied')$('#v-fs').innerHTML='<div class="empty">불러오지 못했습니다: '+esc(e.message||e)+'</div>'}
+}
+function fsDay(s){if(!s)return '-';var d=new Date(s);return d.getFullYear()+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+('0'+d.getDate()).slice(-2)}
+function fsGroup(key){
+  var G={},L=[];FS.rows.forEach(function(x){var k=key==='co'?x.m:x.f;var g=G[k];if(!g){g=G[k]={k:k,title:key==='co'?x.m:x.name,sub:key==='co'?'':(x.no+(x.cn?' · '+x.cn:'')),n:0,last:'',items:[]};L.push(g)}g.n+=x.n;if(String(x.last)>g.last)g.last=String(x.last);g.items.push(x)});
+  return L;
+}
+function renderFs(){
+  var v=$('#v-fs');if(!FS){v.innerHTML='';return}
+  var cos=fsGroup('co'),fms=fsGroup('fm'),tot=FS.rows.reduce(function(s,x){return s+x.n},0);
+  var q=FSV.q.replace(/\s+/g,'').toLowerCase();
+  var L=(FSV.v==='co'?cos.sort(function(a,b){return b.last.localeCompare(a.last)}):fms.sort(function(a,b){return b.items.length-a.items.length||b.n-a.n}))
+    .filter(function(g){return !q||(g.title+g.sub+g.items.map(function(x){return x.m+x.name+x.f}).join('')).replace(/\s+/g,'').toLowerCase().indexOf(q)>=0});
+  var h='<div class="fshead"><div><h2 class="ptitle" style="margin-bottom:6px;border:0;padding:0">서식 내려받기 현황</h2><div class="fssub">회원사가 jino-member.com 「각종 서식」에서 내려받은 기록입니다. TEAM JINO가 받은 것은 세지 않습니다.</div></div>'+
+    '<div class="kpis"><div class="kpi"><b>'+cos.length+'</b><span>받아 간 회원사 / '+FS.members+'곳</span></div><div class="kpi"><b>'+fms.length+'</b><span>내려받은 서식 종류</span></div><div class="kpi"><b>'+tot+'</b><span>내려받기 횟수</span></div></div></div>'+
+    '<div class="fstool"><div class="seg"><button data-fsv="co" class="'+(FSV.v==='co'?'on':'')+'">회원사별 보기</button><button data-fsv="fm" class="'+(FSV.v==='fm'?'on':'')+'">서식별 보기</button></div>'+
+    '<input type="search" id="fsq" placeholder="'+(FSV.v==='co'?'회사 이름·서식 이름 검색':'서식 이름·회사 이름 검색')+'" value="'+esc(FSV.q)+'"><button class="btn sm" id="fsRe">↻ 새로 고침</button></div>';
+  if(!FS.rows.length)h+='<div class="empty">아직 회원사가 내려받은 서식이 없습니다.</div>';
+  else if(!L.length)h+='<div class="empty">찾는 내용이 없습니다.</div>';
+  else h+='<table class="rtb fstb"><thead><tr><th>'+(FSV.v==='co'?'회원사':'서식')+'</th><th style="width:150px">'+(FSV.v==='co'?'받은 서식':'받아 간 회원사')+'</th><th style="width:110px">횟수</th><th style="width:130px">마지막 내려받기</th><th style="width:90px"></th></tr></thead><tbody>'+
+    L.map(function(g){var ok=g.k,op=!!FSOPEN[FSV.v+ok]||(q&&L.length<=3);
+      var its=g.items.slice().sort(function(a,b){return String(b.last).localeCompare(String(a.last))});
+      return '<tr class="fsr'+(op?' op':'')+'" data-fsk="'+esc(ok)+'"><th>'+esc(g.title)+(g.sub?'<small>'+esc(g.sub)+'</small>':'')+'</th><td><b>'+g.items.length+'</b>'+(FSV.v==='co'?'종':'곳')+'</td><td>'+g.n+'회</td><td>'+fsDay(g.last)+'</td><td><span class="fsmore">'+(op?'접기 ▲':'펼치기 ▼')+'</span></td></tr>'+
+        (op?'<tr class="fsd"><td colspan="5"><ul>'+its.map(function(x){return '<li><span class="a">'+(FSV.v==='co'?'<i>'+esc(x.no)+'</i>'+esc(x.name):esc(x.m))+'</span><span class="b">'+x.exts.map(function(e){return FSEXT[e]||e}).join(' · ')+'</span><span class="c">'+x.n+'회</span><span class="d">'+fsDay(x.last)+'</span></li>'}).join('')+'</ul></td></tr>':'')}).join('')+'</tbody></table>';
+  v.innerHTML=h;
+  $$('[data-fsv]',v).forEach(function(b){b.onclick=function(){FSV.v=b.dataset.fsv;renderFs()}});
+  $$('.fsr',v).forEach(function(r){r.onclick=function(){var k=FSV.v+r.dataset.fsk;FSOPEN[k]=!FSOPEN[k];renderFs()}});
+  $('#fsq').oninput=function(){FSV.q=this.value;var p=this.selectionStart;renderFs();var e=$('#fsq');e.focus();try{e.setSelectionRange(p,p)}catch(x){}};
+  $('#fsRe').onclick=function(){fsLoad(true)};
+}
 
 /* ---------- 공통: 모달 ---------- */
 function openOv(html){$('#ovRoot').innerHTML='<div class="ov"><div class="md">'+html+'</div></div>';var ov=$('#ovRoot .ov');ov.addEventListener('mousedown',function(e){if(e.target===ov)closeOv()});return ov}
